@@ -1,0 +1,131 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Global Helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'jk1754828@gmail.com'
+      );
+    }
+
+    // Validation Blueprints
+    function isValidPublicTournament(data) {
+      return data.keys().hasAll(['name', 'format', 'status', 'maxPlayers', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'format', 'status', 'maxPlayers', 'updatedAt'])
+        && data.name is string && data.name.size() >= 3 && data.name.size() <= 120
+        && data.format in ['knockout', 'league', 'group_stage', 'custom']
+        && data.status in ['upcoming', 'registration_open', 'registration_closed', 'in_progress', 'completed', 'cancelled']
+        && data.maxPlayers is int && data.maxPlayers >= 2 && data.maxPlayers <= 512
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidUserSync(data) {
+      return data.keys().hasAll(['ownerId', 'gamingUsername', 'soundAlerts', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'gamingUsername', 'soundAlerts', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.gamingUsername is string && data.gamingUsername.size() >= 2 && data.gamingUsername.size() <= 40
+        && data.soundAlerts is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidNotification(data, targetUserId) {
+      return data.keys().hasAll(['ownerId', 'category', 'title', 'message', 'read', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'category', 'title', 'message', 'read', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == targetUserId
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 500
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    // Connectivity probe
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+
+    // Admin lookup collection (server/console managed only)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // Public non-PII tournament snapshot collection
+    match /tournaments_public/{tournamentId} {
+      allow get: if isValidId(tournamentId);
+      allow list: if resource.data.status in ['upcoming', 'registration_open', 'registration_closed', 'in_progress', 'completed', 'cancelled'];
+      allow create: if isValidId(tournamentId) && isAdmin() && isValidPublicTournament(incoming());
+      allow update: if isValidId(tournamentId) && isAdmin() && isValidPublicTournament(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'format', 'status', 'maxPlayers', 'updatedAt']);
+      allow delete: if isValidId(tournamentId) && isAdmin();
+    }
+
+    // User cloud sync state (strict PII/owner isolation)
+    match /user_sync/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(userId) && isVerified() && isOwner(userId)
+        && isValidUserSync(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(userId) && isVerified() && isOwner(userId)
+        && isValidUserSync(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['gamingUsername', 'soundAlerts', 'updatedAt']);
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // Master Gate Subcollection: Notifications
+      match /notifications/{notificationId} {
+        allow get: if isValidId(userId) && isValidId(notificationId) && (isOwner(userId) || isAdmin())
+          && exists(/databases/$(database)/documents/user_sync/$(userId));
+        allow list: if isValidId(userId) && isSignedIn() && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(notificationId) && isAdmin()
+          && isValidNotification(incoming(), userId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/user_sync/$(userId));
+        allow update: if isValidId(userId) && isValidId(notificationId) && isVerified() && isOwner(userId)
+          && isValidNotification(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+          && exists(/databases/$(database)/documents/user_sync/$(userId));
+        allow delete: if isValidId(userId) && isValidId(notificationId) && isAdmin();
+      }
+    }
+  }
+}

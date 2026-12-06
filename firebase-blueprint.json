@@ -1,0 +1,145 @@
+{
+  "entities": {
+    "TestConnection": {
+      "title": "TestConnection",
+      "description": "Connectivity probe document for Firestore initialization verification.",
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "maxLength": 32
+        }
+      },
+      "required": ["status"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Server-assigned administrator marker document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["administrator"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["role", "createdAt"]
+    },
+    "PublicTournamentSnapshot": {
+      "title": "PublicTournamentSnapshot",
+      "description": "Publicly readable non-PII tournament summary synchronized by administrators.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "format": {
+          "type": "string",
+          "enum": ["knockout", "league", "group_stage", "custom"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["upcoming", "registration_open", "registration_closed", "in_progress", "completed", "cancelled"]
+        },
+        "maxPlayers": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "format", "status", "maxPlayers", "updatedAt"]
+    },
+    "UserSyncProfile": {
+      "title": "UserSyncProfile",
+      "description": "Private user preference and cloud-sync state keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "gamingUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "soundAlerts": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "gamingUsername", "soundAlerts", "createdAt", "updatedAt"]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "Scoped player notification item stored under user_sync/{userId}/notifications.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "category", "title", "message", "read", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/test/{docId}": {
+      "schema": { "$ref": "#/entities/TestConnection" },
+      "description": "Read-only connection verification probe."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Protected administrator role lookup table."
+    },
+    "/tournaments_public/{tournamentId}": {
+      "schema": { "$ref": "#/entities/PublicTournamentSnapshot" },
+      "description": "Public tournament overview documents managed exclusively by admins."
+    },
+    "/user_sync/{userId}": {
+      "schema": { "$ref": "#/entities/UserSyncProfile" },
+      "description": "User cloud preference sync strictly isolated to the owning Firebase user."
+    },
+    "/user_sync/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/UserNotification" },
+      "description": "User notification subcollection governed by Master Gate parent ownership."
+    }
+  }
+}

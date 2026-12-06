@@ -1,0 +1,119 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --font-display: 'Orbitron', system-ui, sans-serif;
+    --font-body: 'Rajdhani', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  body {
+    font-family: var(--font-body);
+    background-color: #050814;
+    color: #f1f5f9;
+    letter-spacing: 0.01em;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .font-mono, .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes dropdownEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes dropdownEnterUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes dropdownExit {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.98);
+  }
+}
+
+.animate-slide-in {
+  animation: slideInRight 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-dropdown-in {
+  animation: dropdownEnter 170ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-dropdown-in-up {
+  animation: dropdownEnterUp 170ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-dropdown-out {
+  animation: dropdownExit 130ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.nextgen-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(29, 111, 255, 0.55) rgba(5, 8, 20, 0.7);
+}
+
+.nextgen-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.nextgen-scrollbar::-webkit-scrollbar-track {
+  background: rgba(5, 8, 20, 0.7);
+  border-radius: 9999px;
+}
+
+.nextgen-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(29, 111, 255, 0.55);
+  border-radius: 9999px;
+}
+
+.nextgen-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 229, 255, 0.75);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-slide-in,
+  .animate-dropdown-in,
+  .animate-dropdown-in-up,
+  .animate-dropdown-out {
+    animation: none;
+  }
+}
